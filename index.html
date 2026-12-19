@@ -41,6 +41,8 @@
     border-radius:6px;opacity:0;transition:opacity .15s}
   .flash.show{opacity:1}
   .flash.good{color:var(--good)} .flash.bad{color:#e46a5c}
+  .hitflash{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;transition:opacity .12s;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(176,22,22,0.62) 100%)}
 
   .hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:6;max-width:560px;
     color:var(--dim);font-size:13px;letter-spacing:.02em;text-align:center}
@@ -104,6 +106,7 @@
       <button id="soundBtn">Sound off</button>
       <button id="leaveBtn">Leave ring</button>
     </div>
+    <div class="hitflash" id="hitflash"></div>
     <div class="flash" id="flash"></div>
     <div class="prompt" id="prompt">Aim at the <b>green</b> opening</div>
     <div class="controls" id="controls">
@@ -159,7 +162,7 @@ const CFG = {
   blockThreshold: 0.45, // gap between aim and guard needed to land
   openGap: 0.9,         // the green target always sits this far from the guard (a sure hit if you reach it)
   lockRadius: 0.22,     // how close your crosshair must be to the green target to "lock on"
-  codes: { ko: "KNOCKOUT20", contender: "CONTENDER10" }
+  codes: { ko: "KNOCKOUT25", contender: "CONTENDER15" }
 };
 
 // ---------- scene ----------
@@ -308,7 +311,8 @@ const camHome = camera.position.clone();
 // ---------- state ----------
 const S = { phase:'title', punchesLeft:CFG.punches, hits:0, results:[], aimX:0, aimY:0,
             guardX:0, guardTarget:0, guardClock:0, openX:0, t:CFG.perPunch, holding:false,
-            sound:false, punchAnim:0, swing:'R', shake:0, recoil:0 };
+            sound:false, punchAnim:0, swing:'R', shake:0, recoil:0,
+            jab:0, jabClock:2.5, jabSide:'R', jabHit:false };
 
 // ---------- DOM ----------
 const el = id=>document.getElementById(id);
@@ -317,6 +321,7 @@ const dotsEl=[...el('dots').children], countEl=el('count'), timerEl=el('timer');
 
 function showFlash(text, good){ flash.textContent=text; flash.className='flash show '+(good?'good':'bad');
   clearTimeout(showFlash._t); showFlash._t=setTimeout(()=>flash.className='flash',900); }
+function hitFlash(){ const f=el('hitflash'); f.style.opacity='0.6'; clearTimeout(hitFlash._t); hitFlash._t=setTimeout(()=>f.style.opacity='0',150); }
 
 function updHud(){
   dotsEl.forEach((d,i)=>{ d.className='dot'+(S.results[i]==='hit'?' hit':S.results[i]==='miss'?' miss':''); });
@@ -328,7 +333,7 @@ function updHud(){
 function startGame(){
   S.phase='aim'; S.punchesLeft=CFG.punches; S.hits=0; S.results=[]; S.aimX=0; S.aimY=0;
   S.guardX=0; S.guardTarget=(Math.random()<0.5?-1:1)*rand(0.5,0.85); S.guardClock=0;
-  S.openX=0; S.recoil=0; S.shake=0; S.t=CFG.perPunch;
+  S.openX=0; S.recoil=0; S.shake=0; S.jab=0; S.jabClock=rand(1.8,3.0); S.jabHit=false; S.t=CFG.perPunch;
   titleScreen.classList.add('hidden'); endScreen.classList.add('hidden'); hud.style.display='block';
   updHud();
 }
@@ -339,7 +344,8 @@ function throwPunch(){
   const landed = open;
   setTimeout(()=>{
     if(landed){ S.hits++; S.results.push('hit'); showFlash('CLEAN HIT', true); beep(660); S.shake=0.4; S.recoil=0.34; }
-    else { S.results.push('miss'); showFlash('BLOCKED', false); beep(150); S.shake=0.14; }
+    else { S.results.push('miss'); showFlash('BLOCKED', false); beep(150); S.shake=0.14;
+      S.jab=0.45; S.jabSide=Math.random()<0.5?'L':'R'; S.jabHit=false; }   // boxer counters
     updHud();
     S.punchesLeft--;
     if(S.punchesLeft<=0){ setTimeout(endGame, 700); }
@@ -356,10 +362,10 @@ function endGame(){
   const tier=el('endTier'), codeRow=el('codeRow'), codeEl=el('endCode'), note=el('endNote'), eye=el('endEyebrow');
   if(S.hits>=3){ eye.textContent='V A L E N C O · K N O C K O U T'; tier.textContent='KNOCKOUT'; tier.className='tier ko';
     codeRow.style.display='flex'; codeEl.textContent=CFG.codes.ko;
-    note.textContent='Three for three. Your Knockout code is ready at checkout. (Demo code — real one wired to Shopify before launch.)'; }
+    note.textContent='Three for three — the Knockout tier. 25% off your order at valenco.org. One use per customer, expires in 30 days.'; }
   else if(S.hits>=2){ eye.textContent='V A L E N C O · C O N T E N D E R'; tier.textContent='Contender'; tier.className='tier';
     codeRow.style.display='flex'; codeEl.textContent=CFG.codes.contender;
-    note.textContent='Two landed — not bad. Here is your Contender code. Land all three next time for the Knockout tier. (Demo code.)'; }
+    note.textContent='Two landed. 15% off your order at valenco.org. Land all three next time for 25%. One use per customer, expires in 30 days.'; }
   else { eye.textContent='V A L E N C O · R E S U L T'; tier.textContent=S.hits+' landed'; tier.className='tier';
     codeRow.style.display='none'; note.textContent='Land at least two of three to unlock a code. Step back in and go again.'; }
   endScreen.classList.remove('hidden');
@@ -463,6 +469,16 @@ function tick(now){
   const rk = S.recoil>0 ? Math.sin((S.recoil/0.34)*Math.PI) : 0;
   opp.position.z = -0.6 - rk*0.5;
   opp.rotation.x = -rk*0.12;
+
+  // boxer jabs back (cosmetic menace — doesn't affect your score)
+  if(aiming){ S.jabClock-=dt; if(S.jabClock<=0 && S.jab<=0){ S.jab=0.5; S.jabSide=Math.random()<0.5?'L':'R'; S.jabHit=false; S.jabClock=rand(1.8,3.2); } }
+  { const jg=S.jabSide==='L'?gL:gR, baseY=(S.jabSide==='L'?2.15:2.05);
+    if(S.jab>0){ S.jab=Math.max(0,S.jab-dt); const ex=Math.sin((1-S.jab/0.5)*Math.PI);
+      jg.position.z=0.65+ex*1.7; jg.position.y=baseY-ex*0.22; jg.scale.setScalar(1+ex*0.55);
+      if(!S.jabHit && ex>0.88){ S.jabHit=true; S.shake=Math.max(S.shake,0.24); hitFlash(); }
+      if(S.jab<=0){ jg.position.z=0.65; jg.position.y=baseY; jg.scale.setScalar(1); }
+    }
+  }
 
   // punch animation
   const activeGlove = S.swing==='L'?gloveL:gloveR;
