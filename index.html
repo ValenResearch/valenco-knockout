@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Valenco Knockout</title>
+<style>
+  :root{
+    --bg:#0a0a0b; --ink:#f4f1ea; --gold:#c9a24a; --dim:#9a968c; --bad:#c0392b; --good:#3fb27f;
+    --font:"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);overflow:hidden;font-family:var(--font);color:var(--ink);-webkit-user-select:none;user-select:none;touch-action:none}
+  #app{position:fixed;inset:0}
+  #scene{position:absolute;inset:0}
+  canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+
+  .overlay{position:absolute;inset:0;z-index:5;pointer-events:none}
+  .panel{position:absolute;pointer-events:auto}
+
+  /* HUD */
+  #hud{z-index:6}
+  .hud-tl{top:22px;left:26px}
+  .brand{font-size:13px;letter-spacing:.42em;color:var(--dim);font-weight:600}
+  .mode{font-size:13px;letter-spacing:.06em;color:var(--ink);font-weight:700;margin-top:2px}
+  .statline{display:flex;align-items:center;gap:16px;margin-top:12px}
+  .dots{display:flex;gap:9px}
+  .dot{width:13px;height:13px;border-radius:50%;border:2px solid var(--dim);background:transparent}
+  .dot.hit{background:var(--gold);border-color:var(--gold)}
+  .dot.miss{background:transparent;border-color:var(--bad);position:relative}
+  .dot.miss::after{content:"";position:absolute;inset:2px;background:var(--bad);border-radius:50%;opacity:.25}
+  .count{font-size:15px;font-weight:700;letter-spacing:.02em}
+  .count small{color:var(--dim);font-weight:600}
+  .timer{min-width:52px;font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;color:var(--gold)}
+  .hud-tr{top:22px;right:26px;display:flex;gap:20px}
+  .hud-tr button{background:none;border:none;color:var(--dim);font-family:var(--font);font-size:14px;font-weight:600;letter-spacing:.02em;cursor:pointer}
+  .hud-tr button:hover{color:var(--ink)}
+
+  .flash{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);z-index:7;
+    font-size:34px;font-weight:800;letter-spacing:.02em;padding:10px 22px;background:rgba(10,10,11,.72);
+    border-radius:6px;opacity:0;transition:opacity .15s}
+  .flash.show{opacity:1}
+  .flash.good{color:var(--good)} .flash.bad{color:#e46a5c}
+
+  .hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:6;max-width:560px;
+    color:var(--dim);font-size:13px;letter-spacing:.02em;text-align:center}
+  .prompt{position:absolute;bottom:132px;left:50%;transform:translateX(-50%);z-index:6;
+    font-size:19px;font-weight:700;letter-spacing:.03em;color:var(--ink);text-align:center;
+    padding:8px 18px;border-radius:999px;background:rgba(10,10,11,.5);transition:color .1s,background .1s,transform .1s}
+  .prompt b{color:#45d08a}
+  .prompt.go{color:#061b12;background:#45d08a;transform:translateX(-50%) scale(1.06)}
+  .controls{position:absolute;bottom:54px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:14px;align-items:center}
+  .cbtn{min-width:64px;height:58px;border-radius:12px;border:1px solid rgba(244,241,234,.22);
+    background:rgba(20,20,24,.72);color:var(--ink);font-family:var(--font);font-size:20px;font-weight:700;
+    cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  .cbtn:active{background:rgba(44,44,50,.95)}
+  .cbtn.punch{min-width:154px;font-size:18px;letter-spacing:.06em;background:var(--gold);color:#141414;border:none}
+  .cbtn.punch:active{background:#e0ba5e}
+
+  /* Screens */
+  .screen{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;justify-content:center;
+    padding:0 9vw;background:linear-gradient(90deg,rgba(8,8,9,.92) 0%,rgba(8,8,9,.55) 55%,rgba(8,8,9,0) 100%);
+    pointer-events:auto}
+  .screen.hidden{display:none}
+  .eyebrow{font-size:13px;letter-spacing:.42em;color:var(--dim);font-weight:600;margin-bottom:14px}
+  .title{font-size:clamp(54px,9vw,120px);font-weight:800;line-height:.92;letter-spacing:-.01em}
+  .title .k{color:var(--gold)}
+  .lead{max-width:460px;margin-top:20px;font-size:17px;line-height:1.5;color:#d7d3c9}
+  .lead b{color:var(--ink)}
+  .cta{display:flex;align-items:center;gap:26px;margin-top:30px}
+  .btn{background:var(--ink);color:#111;border:none;font-family:var(--font);font-weight:700;font-size:16px;
+    letter-spacing:.01em;padding:15px 26px;border-radius:4px;cursor:pointer}
+  .btn:hover{background:#fff}
+  .btn.ghost{background:none;color:var(--ink);padding:15px 4px}
+  .btn.ghost:hover{color:var(--gold)}
+
+  .reward{margin-top:8px}
+  .reward .tier{font-size:clamp(40px,7vw,86px);font-weight:800;line-height:1}
+  .reward .tier.ko{color:var(--gold)}
+  .code-row{display:flex;align-items:center;gap:14px;margin-top:22px}
+  .code{font-family:ui-monospace,Menlo,monospace;font-size:26px;font-weight:700;letter-spacing:.12em;
+    border:1px dashed var(--gold);color:var(--gold);padding:12px 20px;border-radius:4px}
+  .copy{background:var(--gold);color:#111;border:none;font-family:var(--font);font-weight:700;font-size:14px;
+    padding:12px 16px;border-radius:4px;cursor:pointer}
+  .subnote{margin-top:16px;color:var(--dim);font-size:13px;max-width:440px;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene"></div>
+
+  <!-- HUD -->
+  <div class="overlay" id="hud" style="display:none">
+    <div class="panel hud-tl">
+      <div class="brand">V A L E N C O</div>
+      <div class="mode">KNOCKOUT · Three Rounds</div>
+      <div class="statline">
+        <div class="dots" id="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <div class="count" id="count">0 <small>landed</small></div>
+        <div class="timer" id="timer">6.0s</div>
+      </div>
+    </div>
+    <div class="panel hud-tr">
+      <button id="soundBtn">Sound off</button>
+      <button id="leaveBtn">Leave ring</button>
+    </div>
+    <div class="flash" id="flash"></div>
+    <div class="prompt" id="prompt">Aim at the <b>green</b> opening</div>
+    <div class="controls" id="controls">
+      <button class="cbtn" id="leftBtn" aria-label="move left">&#9664;</button>
+      <button class="cbtn punch" id="punchBtn">PUNCH</button>
+      <button class="cbtn" id="rightBtn" aria-label="move right">&#9654;</button>
+    </div>
+    <div class="hint">Move your crosshair onto the glowing green spot, then punch before the guard slides over to block it.</div>
+  </div>
+
+  <!-- Title -->
+  <div class="screen" id="title">
+    <div class="eyebrow">V A L E N C O &nbsp;·&nbsp; T H E &nbsp; R I N G</div>
+    <h1 class="title">KNOCK<span class="k">OUT</span></h1>
+    <p class="lead">Three punches. A glowing <b>green spot</b> shows the gap in the guard — move your crosshair there and punch before it slides shut. Land <b>two for Contender</b>, all <b>three for a Knockout</b> code.</p>
+    <div class="cta">
+      <button class="btn" id="startBtn">Step in</button>
+      <button class="btn ghost" id="howBtn">How it plays</button>
+    </div>
+  </div>
+
+  <!-- End -->
+  <div class="screen hidden" id="end">
+    <div class="eyebrow" id="endEyebrow">V A L E N C O &nbsp;·&nbsp; R E S U L T</div>
+    <div class="reward">
+      <div class="tier" id="endTier">—</div>
+      <div class="code-row" id="codeRow" style="display:none">
+        <span class="code" id="endCode">—</span>
+        <button class="copy" id="copyBtn">Copy</button>
+      </div>
+      <p class="subnote" id="endNote"></p>
+    </div>
+    <div class="cta">
+      <button class="btn" id="againBtn">Go again</button>
+      <button class="btn ghost" id="shopBtn">Shop Valenco</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './lib/GLTFLoader.js';
+
+// ---------- config ----------
+const CFG = {
+  punches: 3,
+  perPunch: 6.0,        // seconds to aim each punch
+  guardDrift: 2.4,      // how fast the guard slides to its new spot
+  guardChase: 0.9,      // how hard the guard creeps toward your crosshair (closes the gap)
+  blockThreshold: 0.45, // gap between aim and guard needed to land
+  openGap: 0.9,         // the green target always sits this far from the guard (a sure hit if you reach it)
+  lockRadius: 0.22,     // how close your crosshair must be to the green target to "lock on"
+  codes: { ko: "KNOCKOUT20", contender: "CONTENDER10" }
+};
+
+// ---------- scene ----------
+const host = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+host.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07070a);
+scene.fog = new THREE.Fog(0x07070a, 9, 26);
+
+const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 100);
+camera.position.set(0, 2.05, 6.7);
+camera.lookAt(0, 1.35, -0.6);
+
+// lights — boxing-ring drama
+scene.add(new THREE.AmbientLight(0x2a2b33, 0.9));
+const key = new THREE.SpotLight(0xfff2d8, 120, 22, Math.PI/5, 0.45, 1.4);
+key.position.set(2.6, 7.5, 4.0); key.castShadow = true;
+key.shadow.mapSize.set(1024,1024); scene.add(key); scene.add(key.target);
+const rim = new THREE.SpotLight(0xc9a24a, 60, 24, Math.PI/5, 0.5, 1.3);
+rim.position.set(-4.5, 6.0, -3.0); scene.add(rim);
+const fill = new THREE.PointLight(0x4453ff, 18, 20, 2.0); fill.position.set(-3,2,4); scene.add(fill);
+
+// ring floor
+const floorMat = new THREE.MeshStandardMaterial({ color:0x111218, roughness:0.85, metalness:0.1 });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 48), floorMat);
+floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+// center gold ring decal
+const ringDecal = new THREE.Mesh(new THREE.RingGeometry(2.4,2.5,64),
+  new THREE.MeshBasicMaterial({ color:0xc9a24a, transparent:true, opacity:0.18, side:THREE.DoubleSide }));
+ringDecal.rotation.x=-Math.PI/2; ringDecal.position.y=0.01; scene.add(ringDecal);
+
+// corner posts + ropes
+const postMat = new THREE.MeshStandardMaterial({ color:0x1b1c22, roughness:0.5, metalness:0.4 });
+const ropeMat = new THREE.MeshStandardMaterial({ color:0xc9a24a, roughness:0.4, metalness:0.3, emissive:0x3a2f12, emissiveIntensity:0.5 });
+const corners = [[-5,-5],[5,-5],[5,5],[-5,5]];
+corners.forEach(([x,z])=>{
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,3.0,12),postMat);
+  p.position.set(x,1.5,z); p.castShadow=true; scene.add(p);
+});
+const _up=new THREE.Vector3(0,1,0);
+for(let i=0;i<4;i++){ if(i===2) continue; /* skip near edge so view into ring is clear */
+  for(let r=0;r<3;r++){
+  const a=corners[i], b=corners[(i+1)%4];
+  const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const dir=new THREE.Vector3(b[0]-a[0],0,b[1]-a[1]); const len=dir.length(); dir.normalize();
+  const rope=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,len,8),ropeMat);
+  rope.position.set(mid[0],0.78+r*0.78,mid[1]);
+  rope.quaternion.setFromUnitVectors(_up,dir);
+  scene.add(rope);
+}}
+
+// crowd backdrop (dark dotted wall)
+const wall = new THREE.Mesh(new THREE.CylinderGeometry(13,13,9,48,1,true),
+  new THREE.MeshStandardMaterial({ color:0x0c0d12, side:THREE.BackSide, roughness:1 }));
+wall.position.y=4; scene.add(wall);
+
+// ---------- opponent ----------
+const opp = new THREE.Group(); opp.position.set(0,0,-0.6); scene.add(opp);
+const bodyMat = new THREE.MeshStandardMaterial({ color:0x15161c, roughness:0.6, metalness:0.2 });
+const accentMat = new THREE.MeshStandardMaterial({ color:0xc9a24a, roughness:0.4, metalness:0.5, emissive:0x2a2008, emissiveIntensity:0.4 });
+const gloveMat = new THREE.MeshStandardMaterial({ color:0x8c1f1f, roughness:0.45, metalness:0.1 });
+
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.62,1.0,8,16), bodyMat);
+torso.position.y=1.45; torso.castShadow=true; opp.add(torso);
+const chestLine = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.06,0.02), accentMat);
+chestLine.position.set(0,1.75,0.6); opp.add(chestLine);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,24,24), bodyMat);
+head.position.y=2.42; head.castShadow=true; opp.add(head);
+// shoulders
+[-0.72,0.72].forEach(x=>{ const s=new THREE.Mesh(new THREE.SphereGeometry(0.26,16,16),bodyMat); s.position.set(x,1.95,0); s.castShadow=true; opp.add(s); });
+
+// guard gloves (what you must get around) — groups so GLB models can fill them
+const guard = new THREE.Group(); opp.add(guard);
+const gL = new THREE.Group(); const gR = new THREE.Group();
+[gL,gR].forEach(g=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(0.28,20,20),gloveMat); m.castShadow=true; g.add(m); });
+gL.position.set(-0.3,2.15,0.65); gR.position.set(0.3,2.05,0.65);
+guard.add(gL,gR);
+
+// ---------- player gloves (foreground) ----------
+const pGloveMat = new THREE.MeshStandardMaterial({ color:0x111319, roughness:0.5, metalness:0.2 });
+const pTrim = new THREE.MeshStandardMaterial({ color:0xc9a24a, roughness:0.4, metalness:0.5 });
+function makeGlove(){ const g=new THREE.Group();
+  const m=new THREE.Mesh(new THREE.SphereGeometry(0.46,22,22),pGloveMat); m.scale.set(1,0.9,1.15); m.castShadow=true; g.add(m);
+  const band=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.06,12,24),pTrim); band.position.z=-0.2; band.rotation.x=Math.PI/2; g.add(band);
+  return g; }
+const gloveL=makeGlove(), gloveR=makeGlove();
+gloveL.position.set(-0.95,-0.92,-2.3); gloveR.position.set(0.95,-1.0,-2.3);
+camera.add(gloveL); camera.add(gloveR); scene.add(camera);
+const gloveHome = { L:gloveL.position.clone(), R:gloveR.position.clone() };
+
+// ---------- swap primitive gloves for the Blender GLB model ----------
+const gltfLoader = new GLTFLoader();
+function tintClone(src, leatherHex){
+  const c = src.clone(true);
+  c.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.material=o.material.clone();
+    const n=(o.material.name||'').toLowerCase();
+    if(!n.includes('gold')) o.material.color.setHex(leatherHex);
+  }});
+  return c;
+}
+function fitGlove(model, target, rot){
+  const box=new THREE.Box3().setFromObject(model), size=new THREE.Vector3(), ctr=new THREE.Vector3();
+  box.getSize(size); box.getCenter(ctr); model.position.sub(ctr);
+  const s=target/Math.max(size.x,size.y,size.z);
+  const wrap=new THREE.Group(); wrap.add(model); wrap.scale.setScalar(s);
+  wrap.rotation.set(rot[0],rot[1],rot[2]); return wrap;
+}
+gltfLoader.load('assets/glove.glb', g=>{
+  const proto=g.scene;
+  [gloveL,gloveR].forEach(grp=>{ grp.clear(); grp.add(fitGlove(tintClone(proto,0x0d0e13),0.95,[-Math.PI/2,0,0])); });
+  [gL,gR].forEach(grp=>{ grp.clear(); grp.add(fitGlove(tintClone(proto,0x7a1414),0.64,[Math.PI/2,0,0])); });
+}, undefined, err=>console.error('glove load fail', err));
+
+// ---------- swap primitive opponent body for the Blender boxer GLB ----------
+gltfLoader.load('assets/boxer.glb', g=>{
+  const b=g.scene;
+  opp.children.slice().forEach(ch=>{ if(ch!==guard) ch.visible=false; }); // hide placeholder body
+  const box=new THREE.Box3().setFromObject(b), size=new THREE.Vector3(), ctr=new THREE.Vector3();
+  box.getSize(size); box.getCenter(ctr); b.position.sub(ctr);
+  const targetH=2.55, s=targetH/size.y;
+  b.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
+  const wrap=new THREE.Group(); wrap.add(b); wrap.scale.setScalar(s);
+  wrap.rotation.y=Math.PI; wrap.position.y=targetH/2 - 0.02;
+  opp.add(wrap);
+}, undefined, err=>console.error('boxer load fail', err));
+
+// reticle
+const reticle = new THREE.Mesh(new THREE.RingGeometry(0.16,0.2,32),
+  new THREE.MeshBasicMaterial({ color:0xf4f1ea, transparent:true, opacity:0.9 }));
+reticle.position.set(0,1.7,0.2); scene.add(reticle);
+const reticleDot = new THREE.Mesh(new THREE.CircleGeometry(0.03,16),
+  new THREE.MeshBasicMaterial({ color:0xc9a24a })); reticle.add(reticleDot);
+
+// green "OPEN" target — shows exactly where to punch
+const openTarget = new THREE.Mesh(new THREE.RingGeometry(0.23,0.31,36),
+  new THREE.MeshBasicMaterial({ color:0x45d08a, transparent:true, opacity:0.95 }));
+openTarget.position.set(0,1.7,0.07); scene.add(openTarget);
+openTarget.add(new THREE.Mesh(new THREE.CircleGeometry(0.21,28),
+  new THREE.MeshBasicMaterial({ color:0x45d08a, transparent:true, opacity:0.16 })));
+const camHome = camera.position.clone();
+
+// ---------- state ----------
+const S = { phase:'title', punchesLeft:CFG.punches, hits:0, results:[], aimX:0, aimY:0,
+            guardX:0, guardTarget:0, guardClock:0, openX:0, t:CFG.perPunch, holding:false,
+            sound:false, punchAnim:0, swing:'R', shake:0, recoil:0 };
+
+// ---------- DOM ----------
+const el = id=>document.getElementById(id);
+const hud=el('hud'), titleScreen=el('title'), endScreen=el('end'), flash=el('flash'), promptEl=el('prompt');
+const dotsEl=[...el('dots').children], countEl=el('count'), timerEl=el('timer');
+
+function showFlash(text, good){ flash.textContent=text; flash.className='flash show '+(good?'good':'bad');
+  clearTimeout(showFlash._t); showFlash._t=setTimeout(()=>flash.className='flash',900); }
+
+function updHud(){
+  dotsEl.forEach((d,i)=>{ d.className='dot'+(S.results[i]==='hit'?' hit':S.results[i]==='miss'?' miss':''); });
+  countEl.innerHTML = S.hits+' <small>landed</small>';
+  timerEl.textContent = S.t.toFixed(1)+'s';
+}
+
+// ---------- flow ----------
+function startGame(){
+  S.phase='aim'; S.punchesLeft=CFG.punches; S.hits=0; S.results=[]; S.aimX=0; S.aimY=0;
+  S.guardX=0; S.guardTarget=(Math.random()<0.5?-1:1)*rand(0.5,0.85); S.guardClock=0;
+  S.openX=0; S.recoil=0; S.shake=0; S.t=CFG.perPunch;
+  titleScreen.classList.add('hidden'); endScreen.classList.add('hidden'); hud.style.display='block';
+  updHud();
+}
+function throwPunch(){
+  if(S.phase!=='aim') return;
+  const open = Math.abs(S.aimX - S.guardX) > CFG.blockThreshold;
+  S.phase='resolve'; S.punchAnim=0; S.swing = S.aimX<0?'L':'R';
+  const landed = open;
+  setTimeout(()=>{
+    if(landed){ S.hits++; S.results.push('hit'); showFlash('CLEAN HIT', true); beep(660); S.shake=0.4; S.recoil=0.34; }
+    else { S.results.push('miss'); showFlash('BLOCKED', false); beep(150); S.shake=0.14; }
+    updHud();
+    S.punchesLeft--;
+    if(S.punchesLeft<=0){ setTimeout(endGame, 700); }
+    else { S.guardTarget=rand(-0.6,0.6); S.t=CFG.perPunch; S.aimX*=0.3; S.phase='aim'; }
+  }, 260);
+}
+function timeout(){ S.phase='resolve'; S.results.push('miss'); showFlash('TOO SLOW', false); beep(120);
+  updHud(); S.punchesLeft--;
+  if(S.punchesLeft<=0) setTimeout(endGame,700);
+  else { S.guardTarget=rand(-0.6,0.6); S.t=CFG.perPunch; setTimeout(()=>S.phase='aim',500); } }
+
+function endGame(){
+  S.phase='end'; hud.style.display='none';
+  const tier=el('endTier'), codeRow=el('codeRow'), codeEl=el('endCode'), note=el('endNote'), eye=el('endEyebrow');
+  if(S.hits>=3){ eye.textContent='V A L E N C O · K N O C K O U T'; tier.textContent='KNOCKOUT'; tier.className='tier ko';
+    codeRow.style.display='flex'; codeEl.textContent=CFG.codes.ko;
+    note.textContent='Three for three. Your Knockout code is ready at checkout. (Demo code — real one wired to Shopify before launch.)'; }
+  else if(S.hits>=2){ eye.textContent='V A L E N C O · C O N T E N D E R'; tier.textContent='Contender'; tier.className='tier';
+    codeRow.style.display='flex'; codeEl.textContent=CFG.codes.contender;
+    note.textContent='Two landed — not bad. Here is your Contender code. Land all three next time for the Knockout tier. (Demo code.)'; }
+  else { eye.textContent='V A L E N C O · R E S U L T'; tier.textContent=S.hits+' landed'; tier.className='tier';
+    codeRow.style.display='none'; note.textContent='Land at least two of three to unlock a code. Step back in and go again.'; }
+  endScreen.classList.remove('hidden');
+}
+
+// ---------- input ----------
+function setAimFromClient(cx,cy){
+  const r=renderer.domElement.getBoundingClientRect();
+  S.aimX = clamp(((cx-r.left)/r.width)*2-1, -1, 1);
+  S.aimY = clamp(-(((cy-r.top)/r.height)*2-1)*0.5, -0.5, 0.5);
+}
+const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{ if(S.phase!=='aim')return; S.holding=true; setAimFromClient(e.clientX,e.clientY); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove',e=>{ if(S.holding&&S.phase==='aim') setAimFromClient(e.clientX,e.clientY); });
+cv.addEventListener('pointerup',e=>{ if(S.holding&&S.phase==='aim'){ S.holding=false; throwPunch(); } });
+addEventListener('keydown',e=>{
+  if(S.phase!=='aim') return;
+  if(e.key==='ArrowLeft'){ S.aimX=clamp(S.aimX-0.12,-1,1); e.preventDefault(); }
+  if(e.key==='ArrowRight'){ S.aimX=clamp(S.aimX+0.12,-1,1); e.preventDefault(); }
+  if(e.key==='ArrowUp'){ S.aimY=clamp(S.aimY+0.08,-0.5,0.5); }
+  if(e.key==='ArrowDown'){ S.aimY=clamp(S.aimY-0.08,-0.5,0.5); }
+  if(e.key===' '){ throwPunch(); e.preventDefault(); }
+});
+
+el('leftBtn').onclick =()=>{ if(S.phase==='aim') S.aimX=clamp(S.aimX-0.22,-1,1); };
+el('rightBtn').onclick=()=>{ if(S.phase==='aim') S.aimX=clamp(S.aimX+0.22,-1,1); };
+el('punchBtn').onclick=()=>{ throwPunch(); };
+el('startBtn').onclick=startGame;
+el('howBtn').onclick=()=>alert('Each round, a glowing GREEN spot shows the opening in the boxer\u2019s guard. Move your crosshair onto it (drag, the arrow buttons, or \u2190 \u2192) and PUNCH (release, Space, or the Punch button) before the guard slides over to block it. Land 2 of 3 for a Contender code, all 3 for the Knockout code.');
+el('againBtn').onclick=startGame;
+el('soundBtn').onclick=()=>{ S.sound=!S.sound; el('soundBtn').textContent=S.sound?'Sound on':'Sound off'; };
+el('leaveBtn').onclick=()=>{ S.phase='title'; hud.style.display='none'; endScreen.classList.add('hidden'); titleScreen.classList.remove('hidden'); };
+el('shopBtn').onclick=()=>{ window.top.location.href='https://valenco.org'; };
+el('copyBtn').onclick=()=>{ navigator.clipboard?.writeText(el('endCode').textContent); el('copyBtn').textContent='Copied'; setTimeout(()=>el('copyBtn').textContent='Copy',1200); };
+
+// ---------- audio ----------
+let actx; function beep(f){ if(!S.sound)return; try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+  const o=actx.createOscillator(),g=actx.createGain(); o.frequency.value=f; o.connect(g); g.connect(actx.destination);
+  g.gain.setValueAtTime(0.12,actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+0.18);
+  o.start(); o.stop(actx.currentTime+0.18);}catch(e){} }
+
+// ---------- helpers ----------
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function rand(a,b){return a+Math.random()*(b-a);}
+
+// ---------- loop ----------
+let last=performance.now();
+function resize(){ const w=host.clientWidth,h=host.clientHeight; renderer.setSize(w,h,false);
+  camera.aspect=w/h; camera.updateProjectionMatrix(); }
+addEventListener('resize',resize); resize();
+
+function tick(now){
+  const dt=Math.min((now-last)/1000,0.05); last=now;
+
+  if(S.phase==='aim'){
+    S.t -= dt; if(S.t<=0){ S.t=0; updHud(); timeout(); } else updHud();
+    // guard drifts to a fresh spot now and then (telegraphs an opening)...
+    S.guardClock -= dt;
+    if(S.guardClock<=0){ S.guardTarget=(Math.random()<0.5?-1:1)*rand(0.5,0.85); S.guardClock=rand(1.0,1.7); }
+    S.guardX += (S.guardTarget - S.guardX)*Math.min(1,dt*CFG.guardDrift);
+    // ...and creeps toward your crosshair, so you must punch the gap before it closes
+    S.guardX += (S.aimX - S.guardX)*Math.min(1,dt*CFG.guardChase);
+    S.guardX = clamp(S.guardX,-1,1);
+    // the sure-hit opening sits on the far side of the guard
+    S.openX = clamp(S.guardX - Math.sign(S.guardX||1)*CFG.openGap, -1, 1);
+  }
+
+  const aiming = (S.phase==='aim');
+  const open = Math.abs(S.aimX - S.guardX) > CFG.blockThreshold;
+  const locked = aiming && open && Math.abs(S.aimX - S.openX) < CFG.lockRadius;
+
+  // guard visual (red gloves slide + whole body leans)
+  const gx = S.guardX*0.9;
+  gL.position.x = gx-0.26; gR.position.x = gx+0.26;
+  opp.position.x = gx*0.5;
+  if(head&&head.position) head.position.x = gx*0.15;
+  opp.position.y = Math.sin(now/600)*0.03;
+
+  // green OPEN target — shows exactly where to punch
+  openTarget.visible = aiming;
+  if(aiming){
+    openTarget.position.x = S.openX*1.1;
+    openTarget.scale.setScalar(1 + Math.sin(now/120)*0.08);
+    openTarget.material.opacity = locked?1.0:0.8;
+  }
+
+  // reticle follows aim
+  reticle.visible = aiming;
+  reticle.position.set(S.aimX*1.1, 1.7 + S.aimY*1.1, 0.12);
+  reticle.material.color.setHex(locked?0x45d08a : open?0xcfe9d9 : 0xf4f1ea);
+  reticle.scale.setScalar(locked?1.25:1.0);
+
+  // prompt
+  if(aiming){ promptEl.style.display='block';
+    if(locked){ promptEl.textContent='PUNCH NOW'; promptEl.className='prompt go'; }
+    else { promptEl.innerHTML='Aim at the <b>green</b> opening'; promptEl.className='prompt'; }
+  } else promptEl.style.display='none';
+
+  // recoil (boxer jerks back on a clean hit)
+  if(S.recoil>0) S.recoil=Math.max(0,S.recoil-dt);
+  const rk = S.recoil>0 ? Math.sin((S.recoil/0.34)*Math.PI) : 0;
+  opp.position.z = -0.6 - rk*0.5;
+  opp.rotation.x = -rk*0.12;
+
+  // punch animation
+  const activeGlove = S.swing==='L'?gloveL:gloveR;
+  if(S.phase==='resolve'){ S.punchAnim=Math.min(1,S.punchAnim+dt*4.2);
+    const p=Math.sin(S.punchAnim*Math.PI); // out and back
+    activeGlove.position.z = (S.swing==='L'?gloveHome.L.z:gloveHome.R.z) - p*3.4;
+    activeGlove.position.x = (S.swing==='L'?gloveHome.L.x:gloveHome.R.x) + S.aimX*0.6*p;
+    activeGlove.position.y = (S.swing==='L'?gloveHome.L.y:gloveHome.R.y) + S.aimY*0.6*p + 0.1*p;
+  } else {
+    // idle bob
+    gloveL.position.copy(gloveHome.L); gloveR.position.copy(gloveHome.R);
+    gloveL.position.y += Math.sin(now/500)*0.02; gloveR.position.y += Math.sin(now/500+1)*0.02;
+  }
+
+  // screen shake on impact
+  if(S.shake>0){ S.shake=Math.max(0,S.shake-dt*1.6); const a=S.shake;
+    camera.position.set(camHome.x+(Math.random()-0.5)*a*0.5, camHome.y+(Math.random()-0.5)*a*0.5, camHome.z);
+  } else if(!camera.position.equals(camHome)) camera.position.copy(camHome);
+
+  key.target.position.set(opp.position.x,1.6,opp.position.z); key.target.updateMatrixWorld();
+  renderer.render(scene,camera);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// show title scene behind screen
+hud.style.display='none';
+
+// debug preview hook (harmless; lets us preview the reward screens)
+window.__preview = (h)=>{ startGame(); S.hits=h; endGame(); };
+window.__aimPunch = ()=>{ S.aimX=S.openX; throwPunch(); };   // aim at the opening + punch (test)
+</script>
+</body>
+</html>

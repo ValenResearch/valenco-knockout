@@ -1,0 +1,4 @@
+blender/*.png
+progress-*.jpg
+*.log
+.DS_Store
