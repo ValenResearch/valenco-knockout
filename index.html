@@ -121,7 +121,7 @@
   <div class="screen" id="title">
     <div class="eyebrow">V A L E N C O &nbsp;·&nbsp; T H E &nbsp; R I N G</div>
     <h1 class="title">KNOCK<span class="k">OUT</span></h1>
-    <p class="lead">Three punches. A glowing <b>green spot</b> shows the gap in the guard — move your crosshair there and punch before it slides shut. Land <b>two for Contender</b>, all <b>three for a Knockout</b> code.</p>
+    <p class="lead">Three punches. A glowing <b>green spot</b> shows the gap in the guard. Move your crosshair there and punch before it slides shut. Land <b>two for Contender</b>, all <b>three for a Knockout</b> code.</p>
     <div class="cta">
       <button class="btn" id="startBtn">Step in</button>
       <button class="btn ghost" id="howBtn">How it plays</button>
@@ -362,7 +362,7 @@ function endGame(){
   const tier=el('endTier'), codeRow=el('codeRow'), codeEl=el('endCode'), note=el('endNote'), eye=el('endEyebrow');
   if(S.hits>=3){ eye.textContent='V A L E N C O · K N O C K O U T'; tier.textContent='KNOCKOUT'; tier.className='tier ko';
     codeRow.style.display='flex'; codeEl.textContent=CFG.codes.ko;
-    note.textContent='Three for three — the Knockout tier. 25% off your order at valenco.org. One use per customer, expires in 30 days.'; }
+    note.textContent='Three for three, the Knockout tier. 25% off your order at valenco.org. One use per customer, expires in 30 days.'; }
   else if(S.hits>=2){ eye.textContent='V A L E N C O · C O N T E N D E R'; tier.textContent='Contender'; tier.className='tier';
     codeRow.style.display='flex'; codeEl.textContent=CFG.codes.contender;
     note.textContent='Two landed. 15% off your order at valenco.org. Land all three next time for 25%. One use per customer, expires in 30 days.'; }
